@@ -639,6 +639,12 @@ function machiningAnnotations(parts){
     const verticalSide=exterior?(v[0]<=p.w/2?'left':'right'):null;
     dimension(p,'w',v[0],v,horizontalSide);dimension(p,'h',v[1],v,verticalSide);
    }
+   if(rounded&&r===p.outline){
+    // 角丸の部品でも、斜めの辺（斜め切断）の始点・終点は板端からの寸法を必ず表示する。
+    const done=new Set();
+    r.forEach((v,k)=>{const q=r[(k+1)%r.length];if(Math.abs(v[0]-q[0])<1e-6||Math.abs(v[1]-q[1])<1e-6)return;if(Math.hypot(v[0]-q[0],v[1]-q[1])<p.radiusNote*2)return;
+     for(const u of [v,q]){const key=u.join(',');if(done.has(key))continue;done.add(key);dimension(p,'w',u[0],u,u[1]<=p.h/2?'top':'bottom');dimension(p,'h',u[1],u,u[0]<=p.w/2?'left':'right')}});
+   }
    if(rounded){let arcs=roundedArcGroups(r,p.radiusNote);if(arcs.length){let arc=[...arcs].sort((a,b)=>{let aa=a[Math.floor(a.length/2)],bb=b[Math.floor(b.length/2)];return (bb[0]-bb[1])-(aa[0]-aa[1])||bb[0]-aa[0]})[0];leaders.push({p,kind:'radius',arcs,label:(arcs.length>1?arcs.length+'×':'')+'R'+n(p.radiusNote),point:arc[Math.floor(arc.length/2)]})}else leaders.push({p,kind:'radius',arcs:[],label:'R'+n(p.radiusNote),point:r.reduce((a,b)=>b[0]-b[1]>a[0]-a[1]?b:a)})}
   });
  }
