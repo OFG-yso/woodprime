@@ -608,10 +608,12 @@ function roundedArcGroups(r,radius){
  for(let j=1;j<=r.length;j++){let i=(first+j)%r.length;if(flags[i])run.push(i);else if(run.length){if(run.length>=2)groups.push([r[(run[0]+r.length-1)%r.length],...run.map(k=>r[k]),r[(run.at(-1)+1)%r.length]]);run=[]}}
  return groups;
 }
-function machiningDimensionVertices(r){
+function machiningDimensionVertices(r,p){
  if(r.length<=12)return r;
  // Smooth curve samples are drawing geometry, not individual machining dimensions.
- return r.filter((v,i)=>{const a=r[(i+r.length-1)%r.length],b=r[(i+1)%r.length],u=[v[0]-a[0],v[1]-a[1]],w=[b[0]-v[0],b[1]-v[1]],length=Math.hypot(...u)*Math.hypot(...w);if(length<1e-9)return false;const turn=Math.acos(Math.max(-1,Math.min(1,(u[0]*w[0]+u[1]*w[1])/length)));return turn>.25;});
+ return r.filter((v,i)=>{const a=r[(i+r.length-1)%r.length],b=r[(i+1)%r.length],u=[v[0]-a[0],v[1]-a[1]],w=[b[0]-v[0],b[1]-v[1]],length=Math.hypot(...u)*Math.hypot(...w);if(length<1e-9)return false;const turn=Math.acos(Math.max(-1,Math.min(1,(u[0]*w[0]+u[1]*w[1])/length)));if(turn>.25)return true;
+  // 斜め切断などで外周の板端上に生じた頂点は、折れ角が小さくても寸法を必ず表示する。
+  return !!p&&turn>.003&&(v[0]<1e-6||v[1]<1e-6||Math.abs(v[0]-p.w)<1e-6||Math.abs(v[1]-p.h)<1e-6);});
 }
 function machiningAnnotations(parts){
  const dims=[],leaders=[],seen=new Set();
@@ -628,7 +630,7 @@ function machiningAnnotations(parts){
   rings.forEach((r,i)=>{let circle=circleOf(r);
    if(circle){dimension(p,'w',circle.x,[circle.x,circle.y]);dimension(p,'h',circle.y,[circle.x,circle.y]);leaders.push({p,label:'⌀'+circle.d,point:[circle.x+circle.d/2*.707,circle.y+circle.d/2*.707],circle});return}
    const rounded=Number.isFinite(p.radiusNote)&&r.length>4;
-   const vertices=rounded?[[Math.min(...r.map(v=>v[0])),Math.min(...r.map(v=>v[1]))],[Math.max(...r.map(v=>v[0])),Math.max(...r.map(v=>v[1]))]]:machiningDimensionVertices(r);
+   const vertices=rounded?[[Math.min(...r.map(v=>v[0])),Math.min(...r.map(v=>v[1]))],[Math.max(...r.map(v=>v[0])),Math.max(...r.map(v=>v[1]))]]:machiningDimensionVertices(r,p);
    for(let v of vertices){
     // Outline vertices use the nearest stock edge, including multi-segment cuts.
     // Derive this from the current geometry so deleting an earlier cut cannot leave a stale origin.
@@ -1462,7 +1464,7 @@ function drawVisibleObjectLabels(surface,fontSize=12){
  for(let y=step;y<H-step;y+=step)for(let x=step;x<W-step;x+=step){const id=owners[y*W+x];if(!id)continue;if(!candidates.has(id))candidates.set(id,[]);candidates.get(id).push([x,y])}
  ctx.save();ctx.font=fontSize+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#304e3d';const boxes=[],labels=[];
  objects.sort((a,b)=>Number(b.id===referenceSelection||!assemblySelectionCleared&&b.id===state.selected)-Number(a.id===referenceSelection||!assemblySelectionCleared&&a.id===state.selected));
- for(const p of objects){const id=partIds.get(p.id),points=candidates.get(id);if(!points?.length)continue;const marked=p.isReference?p.id===referenceSelection:!assemblySelectionCleared&&p.id===state.selected;const text=(marked&&activeStep!==2?'選択中：':'')+(!p.isReference&&partWarnings(p).length?'⚠ ':'')+p.name,hw=Math.ceil((ctx.measureText(text).width/2+3)*resolution),hh=Math.ceil((fontSize*.6+2)*resolution),center=points.reduce((v,q)=>[v[0]+q[0]/points.length,v[1]+q[1]/points.length],[0,0]);
+ for(const p of objects){const id=partIds.get(p.id),points=candidates.get(id);if(!points?.length)continue;const marked=p.isReference?p.id===referenceSelection:!assemblySelectionCleared&&p.id===state.selected;const text=(marked&&activeStep!==2?'選択中：':'')+p.name,hw=Math.ceil((ctx.measureText(text).width/2+3)*resolution),hh=Math.ceil((fontSize*.6+2)*resolution),center=points.reduce((v,q)=>[v[0]+q[0]/points.length,v[1]+q[1]/points.length],[0,0]);
   points.sort((a,b)=>(a[0]-center[0])**2+(a[1]-center[1])**2-(b[0]-center[0])**2-(b[1]-center[1])**2);
   for(const [x,y]of points){const box=[x-hw,y-hh,x+hw,y+hh];if(box[0]<0||box[1]<0||box[2]>=W||box[3]>=H||boxes.some(b=>box[0]<b[2]&&box[2]>b[0]&&box[1]<b[3]&&box[3]>b[1]))continue;let fits=true;
    for(let yy=box[1];fits&&yy<=box[3];yy++)for(let xx=box[0];xx<=box[2];xx++){if(owners[yy*W+xx]!==id){fits=false;break}}
@@ -3283,14 +3285,14 @@ function openNailDialog(p){
 }
 // Step1の材料図に、釘の位置を印として重ねる。
 // 釘ごとに、横方向・縦方向それぞれ最も短い距離（部品の外周・穴の縁、または他の釘まで）を求める。
-function nailShortestDims(p,list){
- const rings=[outline(p),...(p.holes||[])],out=[],seen=new Set(),eps=.5,r6=v=>Math.round(v*1000)/1000;
+function nailShortestDims(p,list,mode){
+ const rings=mode==='edge'?[outline(p)]:[outline(p),...(p.holes||[])],out=[],seen=new Set(),eps=.5,r6=v=>Math.round(v*1000)/1000;
  const cross=(isH,lx,ly)=>{const hits=[];for(const ring of rings)for(let i=0;i<ring.length;i++){const a=ring[i],b=ring[(i+1)%ring.length],k=isH?1:0,m=isH?0:1,c=isH?ly:lx;if((a[k]>c)!==(b[k]>c)){hits.push(a[m]+(c-a[k])*(b[m]-a[m])/(b[k]-a[k]))}}return hits};
  list.forEach((nl,i)=>{
   for(const dir of ['h','v']){
    const isH=dir==='h',pos=isH?nl.lx:nl.ly,cands=[];
    for(const e of cross(isH,nl.lx,nl.ly)){const d=Math.abs(e-pos);if(d>eps)cands.push({value:d,to:e,ext:null})}
-   list.forEach((o,j)=>{if(j===i)return;const to=isH?o.lx:o.ly,d=Math.abs(to-pos);if(d>eps)cands.push({value:d,to,ext:isH?[o.lx,o.ly,o.lx,nl.ly]:[o.lx,o.ly,nl.lx,o.ly]})});
+   list.forEach((o,j)=>{if(mode==='edge'||j===i)return;const to=isH?o.lx:o.ly,d=Math.abs(to-pos);if(d>eps)cands.push({value:d,to,ext:isH?[o.lx,o.ly,o.lx,nl.ly]:[o.lx,o.ly,nl.lx,o.ly]})});
    if(!cands.length)continue;cands.sort((x,y)=>x.value-y.value);const c=cands[0];
    const a=[nl.lx,nl.ly],b=isH?[c.to,nl.ly]:[nl.lx,c.to],key=dir+[a,b].map(q=>q.map(r6).join(',')).sort().join('|');
    if(seen.has(key))continue;seen.add(key);out.push({dir,value:c.value,a,b,ext:c.ext});
@@ -3316,8 +3318,11 @@ function updateNailCoordBox(){
   const halo=(t,x,y,col,align='center')=>{g.textAlign=align;g.lineWidth=3.5;g.strokeStyle='#fffffff0';g.strokeText(t,x,y);g.fillStyle=col;g.fillText(t,x,y)};
   g.font='bold 11px system-ui';g.textBaseline='middle';
   if(!chosen)list.forEach((nl,i)=>halo(String(i+1),hit.x+nl.lx*hit.scale+9,hit.y+nl.ly*hit.scale-9,'#3c4650','left'));
-  else{
-   const dims=nailShortestDims(p,list),X=u=>hit.x+u*hit.scale,Y=v=>hit.y+v*hit.scale,col='#a85d00';
+  {
+   // 板端からの距離は、選択の有無にかかわらず全ての釘で常に表示する。
+   const edgeDims=nailShortestDims(p,list,'edge'),dimKey=d=>d.dir+[d.a,d.b].map(q=>q.map(v=>Math.round(v*1000)/1000).join(',')).sort().join('|'),have=new Set(),dims=[];
+   for(const d of [...(chosen?nailShortestDims(p,list):[]),...edgeDims]){const k=dimKey(d);if(!have.has(k)){have.add(k);dims.push(d)}}
+   const X=u=>hit.x+u*hit.scale,Y=v=>hit.y+v*hit.scale,col='#a85d00';
    const arrow=(ax,ay,bx,by)=>{const L=Math.hypot(bx-ax,by-ay)||1,ux=(bx-ax)/L,uy=(by-ay)/L,h=Math.min(6,L/2.2);g.beginPath();g.moveTo(bx,by);g.lineTo(bx-ux*h-uy*h*.4,by-uy*h+ux*h*.4);g.lineTo(bx-ux*h+uy*h*.4,by-uy*h-ux*h*.4);g.closePath();g.fill()};
    g.save();g.strokeStyle=col;g.fillStyle=col;g.lineWidth=1.2;
    for(const d of dims){
