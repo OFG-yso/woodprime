@@ -2,7 +2,7 @@
   "version": 1,
   "title": "板材設計",
   "next": 23,
-  "selected": "p16",
+  "selected": "p15",
   "kerf": 10,
   "parts": [
     {
@@ -3690,6 +3690,11 @@
     }
   ],
   "reportReferences": "フラワースタンド",
+  "reportViewAngles": [
+    -0.7853981633974483,
+    0.6154797086703873
+  ],
+  "reportViewZoom": 1,
   "nails": [
     {
       "id": "n1",
@@ -3961,14 +3966,14 @@
       "id": "n39",
       "stock": "A1",
       "x": 80,
-      "y": 140,
+      "y": 144,
       "s": 1
     },
     {
       "id": "n40",
       "stock": "A1",
       "x": 70,
-      "y": 140,
+      "y": 144,
       "s": 1
     },
     {
@@ -4036,7 +4041,7 @@
     "name": "板材設計",
     "version": "4.82"
   },
-  "savedAt": "2026-10-13T20:27:31.993Z",
+  "savedAt": "2026-12-04T02:37:22.900Z",
   "compatibility": {
     "coreSchemaVersion": 1,
     "geometry": "parts-snapshot",
@@ -4054,10 +4059,5 @@
       "references": 1
     }
   },
-  "reportViewAngles": [
-    -0.7853981633974483,
-    0.6154797086703873
-  ],
-  "reportViewZoom": 1,
   "coordinateSystem": "right-handed-z-up"
 }
