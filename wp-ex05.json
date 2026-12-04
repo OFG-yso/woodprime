@@ -2,7 +2,7 @@
   "version": 1,
   "title": "板材設計",
   "next": 22,
-  "selected": "p8",
+  "selected": "p5",
   "kerf": 10,
   "parts": [
     {
@@ -7801,27 +7801,6 @@
       "s": 1
     },
     {
-      "id": "n13",
-      "stock": "A2",
-      "x": 10,
-      "y": 20,
-      "s": 1
-    },
-    {
-      "id": "n14",
-      "stock": "A2",
-      "x": 10,
-      "y": 75,
-      "s": 1
-    },
-    {
-      "id": "n15",
-      "stock": "A2",
-      "x": 10,
-      "y": 130,
-      "s": 1
-    },
-    {
       "id": "n5",
       "stock": "B1",
       "x": 6,
@@ -7953,6 +7932,27 @@
       "x": 435,
       "y": 80,
       "s": 1
+    },
+    {
+      "id": "n13",
+      "stock": "A2",
+      "x": 6,
+      "y": 20,
+      "s": 1
+    },
+    {
+      "id": "n14",
+      "stock": "A2",
+      "x": 6,
+      "y": 75,
+      "s": 1
+    },
+    {
+      "id": "n15",
+      "stock": "A2",
+      "x": 6,
+      "y": 130,
+      "s": 1
     }
   ],
   "assemblyOrder": [
@@ -7975,7 +7975,7 @@
     "name": "板材設計",
     "version": "4.82"
   },
-  "savedAt": "2026-10-17T00:14:03.979Z",
+  "savedAt": "2026-12-04T01:20:59.445Z",
   "compatibility": {
     "coreSchemaVersion": 1,
     "geometry": "parts-snapshot",
