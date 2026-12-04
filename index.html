@@ -642,6 +642,11 @@ function machiningAnnotations(parts){
    if(rounded&&r===p.outline){
     // 角丸の部品でも、斜めの辺（斜め切断）の始点・終点は板端からの寸法を必ず表示する。
     const done=new Set();
+    // 糸のこ盤などで切り抜いた直線の辺（縦・横）も、板端からの位置を必ず表示する。
+    r.forEach((v,k)=>{const q=r[(k+1)%r.length],len=Math.hypot(v[0]-q[0],v[1]-q[1]);if(len<p.radiusNote*.8)return;
+     const mid=[(v[0]+q[0])/2,(v[1]+q[1])/2];
+     if(Math.abs(v[1]-q[1])<1e-6)dimension(p,'h',v[1],mid,v[0]<=p.w/2?'left':'right');
+     else if(Math.abs(v[0]-q[0])<1e-6)dimension(p,'w',v[0],mid,v[1]<=p.h/2?'top':'bottom')});
     r.forEach((v,k)=>{const q=r[(k+1)%r.length];if(Math.abs(v[0]-q[0])<1e-6||Math.abs(v[1]-q[1])<1e-6)return;if(Math.hypot(v[0]-q[0],v[1]-q[1])<p.radiusNote*2)return;
      for(const u of [v,q]){const key=u.join(',');if(done.has(key))continue;done.add(key);dimension(p,'w',u[0],u,u[1]<=p.h/2?'top':'bottom');dimension(p,'h',u[1],u,u[0]<=p.w/2?'left':'right')}});
    }
